@@ -40,10 +40,10 @@ export function WalletDetail() {
   return (
     <main className="page no-tabs">
       <SubHeader title={wallet?.name ?? '…'} sub={groups.data?.find((g) => g.id === wallet?.group_id)?.name} fallback="/wallets"
-        right={<><RoundButton icon="pencil" label="Edit wallet" onClick={() => navigate(`/wallets/${id}/edit`)} /><RoundButton icon="plus" label="Add transaction" dark onClick={() => openTx({ wallet: id })} /></>} />
+        right={<><HideButton /><RoundButton icon="plus" label="Add transaction" dark onClick={() => openTx({ wallet: id })} /></>} />
       <section className="hero">
         <i className="blob" />
-        <div className="between"><p className="label">Balance</p><HideButton plain /></div>
+        <div className="between"><p className="label">Balance</p><RoundButton icon="pencil" label="Edit wallet" plain onClick={() => navigate(`/wallets/${id}/edit`)} /></div>
         <p className="big">{rp(balances.data?.find((b) => b.wallet_id === id)?.balance)}</p>
         <MonthStepper month={month} onChange={setMonth} className="on-dark filled" />
         <Meter label="Money in" value={signed(inTotal)} pct={((inTotal ?? 0) / most) * 100} color="#FFE3DB" />

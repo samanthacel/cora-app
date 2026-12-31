@@ -21,24 +21,16 @@ export function buildReport(entries: Entry[], wallets: Wallet[], categories: Cat
         walletById.get(a.wallet_id)!.order - walletById.get(b.wallet_id)!.order ||
         a.occurred_on.localeCompare(b.occurred_on) || a.created_at.localeCompare(b.created_at),
     )
-    .map((e) => {
-      const transfer = e.type === 'transfer' ? `Transfer ${e.delta < 0 ? 'to' : 'from'} ${name(e.other_wallet_id)}` : ''
-      const description = e.type === 'transfer'
-        ? [transfer, e.description].filter(Boolean).join(': ')
-        : e.description || (categoryName.get(e.category_id ?? '') ?? '')
-      return {
-        wallet: name(e.wallet_id),
-        date: e.occurred_on,
-        expense: e.delta < 0 ? -e.delta : 0,
-        income: e.delta > 0 ? e.delta : 0,
-        description,
-      }
-    })
-  const total = {
-    expense: rows.reduce((s, r) => s + r.expense, 0),
-    income: rows.reduce((s, r) => s + r.income, 0),
-  }
-  return { rows, total }
+    .map((e) => ({
+      wallet: name(e.wallet_id),
+      date: e.occurred_on,
+      expense: e.delta < 0 ? -e.delta : 0,
+      income: e.delta > 0 ? e.delta : 0,
+      description: e.type === 'transfer' ? e.description : e.description || (categoryName.get(e.category_id ?? '') ?? ''),
+    }))
+  const expense = rows.reduce((s, r) => s + r.expense, 0)
+  const income = rows.reduce((s, r) => s + r.income, 0)
+  return { rows, total: { expense, income, grand: expense + income } }
 }
 
 export async function toExcel({ rows, total }: ReturnType<typeof buildReport>): Promise<Blob> {
@@ -48,26 +40,53 @@ export async function toExcel({ rows, total }: ReturnType<typeof buildReport>): 
     ({ value, align, fontWeight: 'bold', backgroundColor: '#29104A', textColor: '#FFE3DB' }) as const
   const money = (value: number) => (value === 0 ? null : ({ value, type: Number, format: '#,##0', align: 'right' }) as const)
   const last = rows.length + 1
-  // A live SUM, plus the finished number for previews that can't calculate.
-  const sum = (col: string, value: number) =>
-    ({ value, type: Number, formula: `SUM(${col}2:${col}${last})`, format: '#,##0', align: 'right', fontWeight: 'bold', backgroundColor: '#FFE3DB' }) as const
+  // Live formulas, plus the finished numbers for previews that can't calculate.
+  const sum = (formula: string, value: number) =>
+    ({ value, type: Number, formula, format: '#,##0', align: 'right', fontWeight: 'bold', backgroundColor: '#FFE3DB' }) as const
   const foot = (value?: string) => ({ value, fontWeight: 'bold', backgroundColor: '#FFE3DB' }) as const
 
   const sheet = [
-    [head('Wallet'), head('Date'), head('Expenses', 'right'), head('Income', 'right'), head('Description')],
+    [head('Wallet'), head('Date'), head('Expenses', 'right'), head('Income', 'right'), head('Expenses + income', 'right'), head('Description')],
     ...rows.map((r) => [
       { value: r.wallet, type: String },
       { value: new Date(`${r.date}T00:00:00Z`), type: Date, format: 'dd/mm/yyyy', align: 'left' as const },
       money(r.expense),
       money(r.income),
+      null,
       r.description ? { value: r.description, type: String } : null,
     ]),
-    [foot('Total'), foot(), sum('C', total.expense), sum('D', total.income), foot()],
+    [foot('Total'), foot(), sum(`SUM(C2:C${last})`, total.expense), sum(`SUM(D2:D${last})`, total.income), sum(`C${last + 1}+D${last + 1}`, total.grand), foot()],
   ]
   return write(sheet, {
     sheet: 'CORA report',
-    columns: [{ width: 18 }, { width: 13 }, { width: 18 }, { width: 18 }, { width: 42 }],
+    columns: [{ width: 18 }, { width: 13 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 42 }],
     stickyRowsCount: 1,
   }, { fontFamily: 'Calibri', fontSize: 11 }).toBlob()
+}
+
+export async function toPDF({ rows, total }: ReturnType<typeof buildReport>, title: string): Promise<Blob> {
+  const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(16)
+  doc.text(title, 40, 44)
+  autoTable(doc, {
+    startY: 60,
+    head: [['Wallet', 'Date', 'Expenses', 'Income', 'Expenses + income', 'Description']],
+    body: rows.map((r) => [r.wallet, r.date, r.expense || '', r.income || '', '', r.description]),
+    foot: [['Total', '', total.expense, total.income, total.grand, '']],
+    headStyles: { fillColor: [41, 16, 74], textColor: [255, 227, 219] },
+    footStyles: { fillColor: [255, 227, 219], textColor: [41, 16, 74], fontStyle: 'bold' },
+    styles: { fontSize: 9, cellPadding: 5 },
+    columnStyles: {
+      0: { cellWidth: 85 },
+      1: { cellWidth: 70 },
+      2: { cellWidth: 75, halign: 'right' },
+      3: { cellWidth: 75, halign: 'right' },
+      4: { cellWidth: 95, halign: 'right' },
+      5: { cellWidth: 'auto' },
+    },
+  })
+  return doc.output('blob')
 }
 

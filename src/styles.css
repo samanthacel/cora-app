@@ -74,19 +74,41 @@ dialog:focus-visible { outline: none; }
 
 /* ---- tab bar ------------------------------------------------------------ */
 .tab-bar {
-  position: fixed; inset: auto 0 0; z-index: 10; pointer-events: none;
-  padding: 12px 16px max(16px, calc(var(--safe-bottom) - 4px));
-  background: linear-gradient(to top, var(--bg) 65%, rgba(255, 244, 240, 0));
+  position: fixed; inset: auto 0 max(12px, calc(var(--safe-bottom) - 6px)); z-index: 10; pointer-events: none;
 }
 .tab-bar.sub { display: none; }
-.tab-bar nav {
-  pointer-events: auto; max-width: 528px; height: 64px; margin: 0 auto; padding: 0 10px; border-radius: 32px;
-  background: var(--deep); display: flex; align-items: center; justify-content: space-around; box-shadow: 0 10px 24px rgba(21, 0, 22, 0.22);
+.tab-bar-wrap {
+  position: relative; pointer-events: auto; width: calc(100% - 32px); max-width: 528px; height: 72px; margin: 0 auto;
+  filter: drop-shadow(0 8px 20px rgba(21, 0, 22, 0.25));
 }
-.tab-bar a { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; border-radius: 22px; color: var(--rose); font-weight: 800; font-size: 13px; }
-.tab-bar a span { display: none; }
-.tab-bar a.active { padding: 0 16px; background: var(--blush); color: var(--deep); }
-.tab-bar a.active span { display: inline; }
+.tab-bar nav {
+  --notch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='36' viewBox='0 0 140 36'%3E%3Cpath fill='white' d='M0 0 C46 0 24 36 70 36 C116 36 94 0 140 0 Z'/%3E%3C/svg%3E");
+  height: 72px; border-radius: 28px; background: var(--deep);
+  display: flex; align-items: stretch; justify-content: space-between;
+  -webkit-mask-image: linear-gradient(#000, #000), var(--notch);
+  -webkit-mask-size: 100% 100%, 140px 36px;
+  -webkit-mask-position: 0 0, 50% 0;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-composite: xor;
+  mask-image: linear-gradient(#000, #000), var(--notch);
+  mask-size: 100% 100%, 140px 36px;
+  mask-position: 0 0, 50% 0;
+  mask-repeat: no-repeat;
+  mask-composite: exclude;
+}
+.tab-bar a {
+  flex: 1; min-width: 0; min-height: 44px; padding-top: 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: var(--rose); font-weight: 700; font-size: 11px;
+}
+.tab-bar a.active { color: var(--blush); font-weight: 800; }
+.tab-bar .tab-add-space { width: 76px; flex: none; }
+.tab-bar .tab-add {
+  position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%);
+  width: 56px; height: 56px; border-radius: 50%;
+  background: var(--rose); color: var(--plum);
+  display: flex; align-items: center; justify-content: center;
+}
 
 /* ---- the dark card ------------------------------------------------------ */
 .hero { position: relative; margin-top: 12px; padding: 16px 18px 18px; border-radius: 28px; background: var(--deep); color: var(--blush); overflow: hidden; }
@@ -160,6 +182,15 @@ button.row:active, a.row:active, .budget-row:active { background: rgba(255, 227,
 .card > .row:first-child { border-radius: 22px 22px 0 0; }
 .card > .row:last-child { border-radius: 0 0 22px 22px; }
 .card > .row:only-child { border-radius: 22px; }
+.tx-swipe { position: relative; overflow: hidden; }
+.tx-swipe + .tx-swipe .row { border-top: 1px solid var(--line); }
+.tx-swipe-action { position: absolute; inset: 0 0 0 auto; width: 88px; display: flex; }
+.tx-swipe-action button { width: 88px; height: 100%; background: #9b2242; color: #fff; display: flex; align-items: center; justify-content: center; }
+.tx-swipe-front { position: relative; background: #fff; touch-action: pan-y; transform: translateX(var(--swipe, 0px)); transition: transform 0.2s ease-out; }
+.tx-swipe-front.dragging { transition: none; }
+.card > .tx-swipe:first-child, .card > .tx-swipe:first-child .row, .card > .tx-swipe:first-child .tx-swipe-action button { border-radius: 22px 22px 0 0; }
+.card > .tx-swipe:last-child, .card > .tx-swipe:last-child .row, .card > .tx-swipe:last-child .tx-swipe-action button { border-radius: 0 0 22px 22px; }
+.card > .tx-swipe:only-child, .card > .tx-swipe:only-child .row, .card > .tx-swipe:only-child .tx-swipe-action button { border-radius: 22px; }
 
 .tile { width: 44px; height: 44px; flex: none; border-radius: 16px; background: var(--blush); color: var(--plum); display: flex; align-items: center; justify-content: center; }
 .tile.small { width: 40px; height: 40px; border-radius: 14px; }
@@ -197,6 +228,14 @@ button.row:active, a.row:active, .budget-row:active { background: rgba(255, 227,
 .icon-grid, .month-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .icon-grid button { height: 60px; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
 .month-grid button { height: 48px; font-size: 14px; }
+.month-grid.range { column-gap: 0; row-gap: 6px; }
+.month-grid.range button { position: relative; isolation: isolate; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-weight: 700; }
+.month-grid.range button.band { background: rgba(255, 227, 219, 0.6); color: var(--deep); }
+.month-grid.range button.band.row-start { border-radius: 24px 0 0 24px; }
+.month-grid.range button.band.row-end { border-radius: 0 24px 24px 0; }
+.month-grid.range button.solid { color: var(--blush); }
+.month-grid.range button.solid::before { content: ''; position: absolute; left: 50%; top: 0; width: 48px; height: 48px; transform: translateX(-50%); border-radius: 50%; background: var(--deep); z-index: -1; }
+.month-grid.range button.today:not(.solid) { box-shadow: inset 0 0 0 1.5px var(--edge); }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 .two { display: flex; gap: 8px; }
 .two > * { flex: 1; }
@@ -212,6 +251,8 @@ button.row:active, a.row:active, .budget-row:active { background: rgba(255, 227,
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 8px 14px 8px 18px; min-height: 52px; border-radius: 26px; background: #fff; box-shadow: var(--float); }
 .switch-row b, .switch-row small { display: block; }
 .switch-row small { font-size: 12px; color: var(--mauve); }
+.format-row { margin: 12px 4px 0; }
+.format-row h2 { font-size: 16px; }
 .switch { width: 52px; height: 32px; flex: none; padding: 3px; border-radius: 16px; background: var(--rose); transition: background 0.15s; }
 .switch i { display: block; width: 26px; height: 26px; border-radius: 13px; background: #fff; transition: transform 0.15s; }
 .switch[aria-checked='true'] { background: var(--plum); }
@@ -238,10 +279,13 @@ button.row:active, a.row:active, .budget-row:active { background: rgba(255, 227,
 .sheet {
   position: fixed; inset: auto 0 0; width: 100%; max-width: 100%; max-height: calc(100dvh - var(--safe-top) - 10px); margin: 0; padding: 0; border: 0;
   border-radius: 30px 30px 0 0; background: var(--bg); color: var(--ink); box-shadow: 0 -12px 40px rgba(21, 0, 22, 0.35); overflow: hidden; animation: rise 0.22s ease-out;
+  touch-action: pan-y; overscroll-behavior: contain; transition: transform 0.2s ease-out;
 }
+.sheet.dragging { touch-action: none; transition: none; }
 .sheet[open] { display: flex; }
-.sheet::backdrop { background: rgba(21, 0, 22, 0.52); }
+.sheet::backdrop { background: rgba(21, 0, 22, calc(0.52 * var(--fade, 1))); }
 .sheet-body { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 16px max(18px, calc(var(--safe-bottom) + 4px)); overflow-y: auto; overscroll-behavior: contain; }
+.sheet .grabber, .sheet .sheet-head { touch-action: none; }
 .sheet-body > * { flex-shrink: 0; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 .grabber { width: 40px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--rose); }
@@ -358,6 +402,17 @@ button.row:active, a.row:active, .budget-row:active { background: rgba(255, 227,
 .numbers.five th:nth-child(2) { width: 12%; }
 .numbers.five th:nth-child(3), .numbers.five th:nth-child(4) { width: 21%; }
 .numbers.five .rest { text-align: center; }
+.numbers.six { font-size: 11px; }
+.numbers.six.dense { font-size: 9.5px; letter-spacing: -0.2px; }
+.numbers.six.tiny { font-size: 8px; }
+.numbers.six :is(th, td) { padding: 9px 3px; }
+.numbers.six :is(th, td):first-child { padding-left: 12px; }
+.numbers.six :is(th, td):is(:nth-child(2), :nth-child(6)) { text-align: left; }
+.numbers.six th:nth-child(1) { width: 19%; }
+.numbers.six th:nth-child(2) { width: 12%; }
+.numbers.six th:nth-child(3), .numbers.six th:nth-child(4), .numbers.six th:nth-child(5) { width: 16%; }
+.numbers.six th:nth-child(6) { width: 21%; }
+.numbers.six .rest { text-align: center; }
 .preview { margin-top: 16px; }
 .preview .head { padding: 8px 14px 6px 16px; }
 .tagline { display: flex; align-items: center; gap: 12px; color: var(--plum); }
@@ -390,7 +445,9 @@ button.row:active, a.row:active, .budget-row:active { background: rgba(255, 227,
 .toast {
   position: fixed; inset: calc(var(--safe-top) + 12px) 16px auto; margin: 0 auto; width: fit-content; max-width: min(420px, calc(100% - 32px)); padding: 13px 20px;
   border: 0; border-radius: 22px; background: var(--ink); color: var(--blush); font-size: 14px; font-weight: 800; text-align: center; box-shadow: 0 8px 24px rgba(21, 0, 22, 0.35);
+  display: flex; align-items: center; gap: 14px;
 }
+.toast-action { padding: 0; color: var(--blush); font-size: 14px; font-weight: 800; text-decoration: underline; }
 .toast:empty { display: none; }
 
 /* ---- the smallest iPhones --------------------------------------------------------- */
@@ -405,11 +462,8 @@ button.row:active, a.row:active, .budget-row:active { background: rgba(255, 227,
 /* ---- computers and tablets ------------------------------------------------------ */
 @media (min-width: 900px) {
   body { padding-left: 232px; }
-  .page { max-width: 640px; padding-top: 32px; padding-bottom: 60px; }
-  .tab-bar, .tab-bar.sub { display: block; inset: 0 auto 0 0; width: 232px; padding: 32px 16px; background: none; }
-  .tab-bar nav { height: auto; padding: 14px; flex-direction: column; align-items: stretch; gap: 6px; border-radius: 28px; }
-  .tab-bar a, .tab-bar a.active { justify-content: flex-start; gap: 12px; padding: 0 16px; height: 48px; font-size: 14px; }
-  .tab-bar a span { display: inline; }
+  .page { max-width: 640px; padding-top: 32px; padding-bottom: 88px; }
+  .tab-bar { display: block; inset: auto 0 max(12px, calc(var(--safe-bottom) - 6px)) 232px; }
   .form-foot, .new-category { left: 232px; }
   .form-foot .primary { max-width: 608px; }
   .new-category { left: 248px; max-width: 608px; }

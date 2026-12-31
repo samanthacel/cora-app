@@ -2,7 +2,6 @@ import { useDeferredValue, useState } from 'react'
 import { Link } from 'react-router'
 import { Icon, Mascot } from '../components/Icon'
 import { TxRow } from '../components/TxRow'
-import { useTxSheet } from '../components/TxSheet'
 import { cx, Empty, HideButton, Loading, MonthStepper, RoundButton } from '../components/ui'
 import { useMonthTx, useSearch, useWallets } from '../lib/api'
 import { longDay, thisMonth } from '../lib/dates'
@@ -13,16 +12,14 @@ import { useLookup } from '../lib/useLookup'
 const sum = (list: Tx[], type: Tx['type']) => list.reduce((s, t) => (t.type === type ? s + t.amount : s), 0)
 
 export function Ledger() {
-  const { openTx } = useTxSheet()
   const [searching, setSearching] = useState(false)
   return (
     <main className="page">
       <header className="main-header">
         <div className="brand"><Mascot size={42} /><h1>CORA</h1></div>
         <div className="buttons">
-          <RoundButton icon={searching ? 'close' : 'search'} label={searching ? 'Close search' : 'Search'} onClick={() => setSearching(!searching)} />
           <HideButton />
-          <RoundButton icon="plus" label="Add transaction" dark onClick={() => openTx()} />
+          <RoundButton icon={searching ? 'close' : 'search'} label={searching ? 'Close search' : 'Search'} onClick={() => setSearching(!searching)} />
         </div>
       </header>
       {searching ? <Search /> : <Month />}

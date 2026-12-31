@@ -4,5 +4,8 @@ backups
 exports
 .env.local
 .env.*.local
+.env.development
 .vercel
 .DS_Store
+
+md

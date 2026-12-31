@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
-import { cx, Empty, HideButton, Loading, Stepper, SubHeader } from '../components/ui'
+import { cx, Empty, HideButton, Loading, MonthGrid, Segmented, Stepper, SubHeader } from '../components/ui'
 import { useCategories, useEntries, useOrderedWallets } from '../lib/api'
-import { MONTHS, monthLabel, rangeLabel, thisMonth, yearOf } from '../lib/dates'
+import { monthLabel, rangeLabel, thisMonth, yearOf } from '../lib/dates'
 import { tableClass, useMoney } from '../lib/money'
-import { buildReport, toExcel } from '../lib/report'
+import { buildReport, toExcel, toPDF } from '../lib/report'
 import { toast } from '../lib/toast'
 
 const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
@@ -16,12 +16,15 @@ export function Export() {
   const wallets = useOrderedWallets()
   const categories = useCategories()
   const [year, setYear] = useState(yearOf(now))
-  const [months, setMonths] = useState([now])
+  const [range, setRange] = useState<{ start: number; end: number | null }>({ start: now, end: now })
   const [off, setOff] = useState<string[]>([]) // wallets left out; so "all" is the default
   const [transfers, setTransfers] = useState(false)
+  const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx')
   const [building, setBuilding] = useState(false)
   const [ready, setReady] = useState<File | null>(null)
 
+  const months = range.end === null ? [range.start] : Array.from({ length: range.end - range.start + 1 }, (_, i) => range.start + i)
+  const pick = (m: number) => setRange((r) => (r.end === null ? { start: Math.min(r.start, m), end: Math.max(r.start, m) } : { start: m, end: null }))
   const list = wallets ?? []
   const chosen = list.filter((w) => !off.includes(w.id))
   const allOn = off.length === 0
@@ -29,7 +32,7 @@ export function Export() {
   const report = entries.data && categories.data ? buildReport(entries.data, list, categories.data, transfers) : undefined
 
   // Any change makes a prepared file out of date.
-  const signature = JSON.stringify([months, off, transfers, entries.dataUpdatedAt])
+  const signature = JSON.stringify([months, off, transfers, format, entries.dataUpdatedAt])
   useEffect(() => setReady(null), [signature])
 
   const send = async (file: File) => {
@@ -56,9 +59,11 @@ export function Export() {
     try {
       if (ready) return await send(ready)
       const sorted = [...months].sort((a, b) => a - b)
-      const span = rangeLabel(sorted[0], sorted.at(-1)!).replace(/ – /g, '-').replace(/ /g, '_')
-      const blob = await toExcel(report)
-      await send(new File([blob], `CORA_${span}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+      const label = rangeLabel(sorted[0], sorted.at(-1)!).replace(/ – /g, ' - ')
+      const span = label.replace(/ /g, '_')
+      const blob = format === 'pdf' ? await toPDF(report, `CORA report · ${label}`) : await toExcel(report)
+      const mime = format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      await send(new File([blob], `CORA_${span}.${format}`, { type: mime }))
     } catch {
       toast('Couldn’t create the file. Please try again.')
     } finally {
@@ -68,18 +73,17 @@ export function Export() {
 
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   const other = months.filter((m) => yearOf(m) !== year)
+  const summary = range.end === null
+    ? `${monthLabel(range.start)} · tap another month to finish`
+    : `${monthLabel(range.start)} to ${monthLabel(range.end)} · ${count(months.length, 'month')}`
 
   return (
     <main className="page no-tabs form-page">
-      <SubHeader title="Export to Excel" fallback="/more" />
+      <SubHeader title="Export report" fallback="/more" />
       <section className="field-block">
         <div className="between"><h2>Months</h2><Stepper label={String(year)} onStep={(by) => setYear(year + by)} className="bare" /></div>
-        <div className="chips">
-          {MONTHS.map((name, i) => {
-            const m = year * 12 + i
-            return m > now ? null : <Pick key={m} on={months.includes(m)} text={name} label={monthLabel(m)} onClick={() => setMonths(toggle(months, m))} />
-          })}
-        </div>
+        <MonthGrid year={year} isOn={() => false} onPick={pick} range={{ start: range.start, end: range.end, today: now }} />
+        <p className="hint">{summary}</p>
         {other.length > 0 && <p className="hint">Also selected: {other.sort((a, b) => a - b).map(monthLabel).join(', ')}</p>}
       </section>
       <section className="field-block">
@@ -93,21 +97,25 @@ export function Export() {
         <span><b>Include transfers</b><small>{transfers ? 'Counted as money out and in, per wallet' : 'Only real income and expenses'}</small></span>
         <button type="button" role="switch" aria-checked={transfers} aria-label="Include transfers" className="switch" onClick={() => setTransfers(!transfers)}><i /></button>
       </div>
+      <div className="between format-row">
+        <h2>Format</h2>
+        <Segmented label="Export format" value={format} onChange={setFormat} options={[['xlsx', 'Excel'], ['pdf', 'PDF']]} />
+      </div>
       <section className="card clip preview">
-        <div className="between head"><h2>Preview</h2><span className="tagline"><HideButton plain /><span className="badge">.xlsx</span></span></div>
+        <div className="between head"><h2>Preview</h2><span className="tagline"><HideButton plain /><span className="badge">.{format}</span></span></div>
         {chosen.length === 0 || months.length === 0 ? <Empty>Choose at least one month and one wallet.</Empty>
           : entries.isError ? <Empty>Couldn’t load the report.</Empty>
           : !report ? <Loading />
           : report.rows.length === 0 ? <Empty>No transactions for this choice.</Empty> : (
-            <table className={tableClass('numbers five', 1e8, report.total.expense, report.total.income)}>
-              <thead><tr><th>Wallet</th><th>Date</th><th>Expenses</th><th>Income</th><th>Description</th></tr></thead>
+            <table className={tableClass('numbers six', 1e8, report.total.expense, report.total.income, report.total.grand)}>
+              <thead><tr><th>Wallet</th><th>Date</th><th>Expenses</th><th>Income</th><th title="Expenses + income">Total</th><th>Description</th></tr></thead>
               <tbody>
                 {report.rows.slice(0, PREVIEW).map((r, i) => (
-                  <tr key={i}><td>{r.wallet}</td><td>{r.date.slice(8)}/{r.date.slice(5, 7)}</td><td className="soft">{bare(r.expense)}</td><td className={cx(r.income ? 'strong' : 'soft')}>{bare(r.income)}</td><td>{r.description}</td></tr>
+                  <tr key={i}><td>{r.wallet}</td><td>{r.date.slice(8)}/{r.date.slice(5, 7)}</td><td className="soft">{bare(r.expense)}</td><td className={cx(r.income ? 'strong' : 'soft')}>{bare(r.income)}</td><td /><td>{r.description}</td></tr>
                 ))}
-                {report.rows.length > PREVIEW && <tr><td colSpan={5} className="soft rest">and {report.rows.length - PREVIEW} more rows in the file</td></tr>}
+                {report.rows.length > PREVIEW && <tr><td colSpan={6} className="soft rest">and {report.rows.length - PREVIEW} more rows in the file</td></tr>}
               </tbody>
-              <tfoot><tr><td>Total</td><td /><td>{bare(report.total.expense)}</td><td>{bare(report.total.income)}</td><td /></tr></tfoot>
+              <tfoot><tr><td>Total</td><td /><td>{bare(report.total.expense)}</td><td>{bare(report.total.income)}</td><td>{bare(report.total.grand)}</td><td /></tr></tfoot>
             </table>
           )}
       </section>

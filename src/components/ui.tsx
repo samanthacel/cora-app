@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { MONTHS, monthLabel } from '../lib/dates'
 import { useMoney } from '../lib/money'
@@ -6,11 +6,11 @@ import { Icon } from './Icon'
 
 export const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ')
 
-export function RoundButton({ icon, label, onClick, dark, type = 'button' }: {
-  icon: string; label: string; onClick?: () => void; dark?: boolean; type?: 'button' | 'submit'
+export function RoundButton({ icon, label, onClick, dark, plain, type = 'button' }: {
+  icon: string; label: string; onClick?: () => void; dark?: boolean; plain?: boolean; type?: 'button' | 'submit'
 }) {
   return (
-    <button type={type} className={cx('round', dark && 'dark')} aria-label={label} onClick={onClick}>
+    <button type={type} className={cx(plain ? 'eye' : 'round', dark && 'dark')} aria-label={label} onClick={onClick}>
       <Icon name={icon} weight={icon === 'plus' ? 3 : 2.4} />
     </button>
   )
@@ -70,16 +70,63 @@ export function Sheet({ title, onClose, children, head, className }: {
   title: string; onClose: () => void; children: ReactNode; head?: ReactNode; className?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ id: number; x: number; y: number; t: number; dy: number; active: boolean; veto: boolean } | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => {
     const d = ref.current!
     d.showModal()
     d.focus() // not the first field: that would pop the iPhone keyboard open
     document.documentElement.classList.add('sheet-open')
     return () => {
+      clearTimeout(timer.current)
       d.close()
       if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('sheet-open')
     }
   }, [])
+
+  const down = (e: ReactPointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    const veto = !!(e.target as HTMLElement).closest('input, textarea, select, button, a, .keypad, .tiles, .chips, .inset-chips')
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dy: 0, active: false, veto }
+  }
+  const move = (e: ReactPointerEvent) => {
+    const d = drag.current
+    const el = ref.current
+    if (!d || d.id !== e.pointerId || d.veto || !el) return
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (!d.active) {
+      if (dy <= 8 || Math.abs(dx) > Math.abs(dy) || (body.current?.scrollTop ?? 0) > 0) return
+      d.active = true
+      d.t = performance.now()
+      el.classList.add('dragging')
+      el.setPointerCapture(e.pointerId)
+    }
+    d.dy = dy
+    el.style.transform = `translateY(${dy}px)`
+    el.style.setProperty('--fade', String(Math.max(0, 1 - dy / 300)))
+  }
+  const end = (e: ReactPointerEvent) => {
+    const d = drag.current
+    const el = ref.current
+    if (!d || d.id !== e.pointerId) return
+    drag.current = null
+    if (!d.active || !el) return
+    el.classList.remove('dragging')
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
+    const velocity = d.dy / Math.max(1, performance.now() - d.t)
+    if (d.dy > 120 || velocity > 0.5) {
+      const instant = matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.style.transform = 'translateY(100%)'
+      el.style.setProperty('--fade', '0')
+      timer.current = setTimeout(onClose, instant ? 0 : 200)
+    } else {
+      el.style.transform = ''
+      el.style.setProperty('--fade', '1')
+    }
+  }
+
   return (
     <dialog
       ref={ref}
@@ -88,8 +135,9 @@ export function Sheet({ title, onClose, children, head, className }: {
       aria-label={title}
       onCancel={(e) => { e.preventDefault(); onClose() }}
       onClick={(e) => e.target === ref.current && onClose()}
+      onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
     >
-      <div className="sheet-body">
+      <div ref={body} className="sheet-body">
         <div className="grabber" />
         <div className="sheet-head">
           <RoundButton icon="close" label="Close" onClick={onClose} />
@@ -143,13 +191,24 @@ export function Keypad({ onKey }: { onKey: (key: string) => void }) {
   )
 }
 
-export function MonthGrid({ year, isOn, isMid, onPick }: { year: number; isOn: (m: number) => boolean; isMid?: (m: number) => boolean; onPick: (m: number) => void }) {
+export function MonthGrid({ year, isOn, isMid, onPick, range }: {
+  year: number; isOn: (m: number) => boolean; isMid?: (m: number) => boolean; onPick: (m: number) => void
+  range?: { start: number; end: number | null; today: number }
+}) {
   return (
-    <div className="month-grid">
+    <div className={cx('month-grid', range && 'range')}>
       {MONTHS.map((label, i) => {
         const m = year * 12 + i
+        const start = range?.start === m
+        const end = range?.end === m
+        const selected = !!range && (range.end === null ? start : m >= range.start && m <= range.end)
+        const band = selected && range.end !== null && range.end !== range.start
         return (
-          <button type="button" key={label} aria-label={monthLabel(m)} aria-pressed={isOn(m)} className={cx('outline', isMid?.(m) && 'between')} onClick={() => onPick(m)}>
+          <button type="button" key={label} aria-label={monthLabel(m)} aria-pressed={range ? (start || end) : isOn(m)}
+            className={cx('outline', !range && isMid?.(m) && 'between', range && cx(
+              band && 'band', band && (i % 4 === 0 || start) && 'row-start', band && (i % 4 === 3 || end) && 'row-end',
+              (start || end) && 'solid', range.today === m && 'today'))}
+            onClick={() => onPick(m)}>
             {label}
           </button>
         )

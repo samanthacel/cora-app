@@ -32,11 +32,14 @@ export function Wallets() {
     <main className="page">
       <header className="main-header">
         <h1>Wallets</h1>
-        <RoundButton icon="plus" label="Add wallet or group" dark onClick={() => navigate('/wallets/new')} />
+        <div className="buttons">
+          <HideButton />
+          <RoundButton icon="plus" label="Add wallet or group" dark onClick={() => navigate('/wallets/new')} />
+        </div>
       </header>
       <section className="hero">
         <i className="blob" />
-        <div className="between"><p className="label">Total assets</p><HideButton plain /></div>
+        <p className="label">Total assets</p>
         <p className="big xl">{rp(ready && sum(wallets.data))}</p>
         <p className="chip"><Icon name={net !== undefined && net < 0 ? 'arrowDown' : 'arrowUp'} size={12} weight={3.2} />{signed(net)} this month</p>
         <div className="share">{sections.filter((s) => s.total > 0).map((s) => <i key={s.id} style={{ flexGrow: s.total, background: s.color }} />)}</div>

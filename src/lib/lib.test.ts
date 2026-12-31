@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { axisDay, daysIn, firstDay, lastDay, longDay, monthOf, rangeLabel, toISO } from './dates'
 import { dots } from './money'
-import { buildReport, toExcel } from './report'
+import { buildReport, toExcel, toPDF } from './report'
 import type { Category, Entry, Wallet } from './types'
 
 describe('dates', () => {
@@ -42,16 +42,29 @@ describe('report', () => {
   it('leaves transfers out by default and falls back to the category name', () => {
     const r = buildReport(entries, wallets, categories, false)
     expect(r.rows.map((x) => [x.wallet, x.description])).toEqual([['BCA', 'Food'], ['SuperBank', 'soto ebet']])
-    expect(r.total).toEqual({ expense: 57750, income: 500000 })
+    expect(r.total).toEqual({ expense: 57750, income: 500000, grand: 557750 })
   })
   it('can include transfers, which cancel out', () => {
     const r = buildReport(entries, wallets, categories, true)
-    expect(r.rows[1].description).toBe('Transfer to SuperBank')
-    expect(r.total).toEqual({ expense: 127750, income: 570000 })
+    expect(r.rows[1].description).toBe('')
+    expect(r.total).toEqual({ expense: 127750, income: 570000, grand: 697750 })
+  })
+  it('uses the transfer description as typed, with no prefix', () => {
+    const r = buildReport([
+      ...entries,
+      entry({ wallet_id: 'b', occurred_on: '2026-12-31', delta: -20000, type: 'transfer', other_wallet_id: 's', description: 'pay back lunch' }),
+    ], wallets, categories, true)
+    expect(r.rows.find((x) => x.description === 'pay back lunch')).toBeTruthy()
+    expect(r.rows.some((x) => x.description.startsWith('Transfer '))).toBe(false)
   })
   it('creates a real .xlsx file', async () => {
     const blob = await toExcel(buildReport(entries, wallets, categories, false))
     const bytes = new Uint8Array(await blob.arrayBuffer())
     expect(String.fromCharCode(bytes[0], bytes[1])).toBe('PK')
+  })
+  it('creates a real .pdf file', async () => {
+    const blob = await toPDF(buildReport(entries, wallets, categories, false), 'CORA report')
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    expect(String.fromCharCode(...bytes.slice(0, 4))).toBe('%PDF')
   })
 })

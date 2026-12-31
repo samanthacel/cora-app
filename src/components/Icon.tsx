@@ -58,7 +58,7 @@ const PATHS: Record<string, ReactNode> = {
 export const WALLET_ICONS = ['bank', 'card', 'piggy', 'user', 'case', 'up', 'coin', 'cash']
 export const CATEGORY_ICONS = ['heart', 'bag', 'gift', 'cap', 'star', 'coin', 'food', 'car', 'home', 'wifi', 'phone', 'receipt', 'card', 'cash', 'plane', 'up', 'swap', 'dots']
 
-export function Icon({ name, size = 20, weight = 2 }: { name: string; size?: number; weight?: number }) {
+export function Icon({ name, size = 28, weight = 2 }: { name: string; size?: number; weight?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={weight} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {PATHS[name] ?? PATHS.dots}

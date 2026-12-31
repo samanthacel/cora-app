@@ -4,7 +4,6 @@ import { Icon, Mascot } from '../components/Icon'
 import { Confirm, cx } from '../components/ui'
 import { signOut } from '../lib/auth'
 import { useGroups } from '../lib/api'
-import { hasPasscode } from '../lib/passcode'
 
 export function More() {
   const groups = useGroups()
@@ -19,13 +18,10 @@ export function More() {
       </section>
       <div className="card top-gap">
         <Item to="/categories" icon="tag" title="Categories" sub="Expense and income categories" />
-        <Item to="/export" icon="sheet" tone="dark" title="Export to Excel" sub="By month or wallet · .xlsx" />
+        <Item to="/export" icon="sheet" tone="dark" title="Export Report" sub="Into· .xlsx or .pdf" />
         <Item to="/charts/budget" icon="target" title="Budgets" sub="Monthly limits per category" />
         <Item to="/groups" icon="wallet" tone="rose" title="Wallet groups" sub={groups.data?.map((g) => g.name).join(', ') || 'Organise your wallets'} />
         <Item to="/security" icon="shield" tone="dark" title="Login & security" sub="Two-step login, password" />
-        <Item to="/passcode" icon="lock" title="Passcode" sub={hasPasscode() ? 'On for this device' : 'Lock the app'} />
-        <Item icon="coin" title="Currency" sub="Indonesian Rupiah (IDR)" />
-        <Item icon="bell" title="Reminders" sub="Daily nudge to log spending · coming later" />
         <button type="button" className="row slim" onClick={() => setLeaving(true)}>
           <span className="tile small rose"><Icon name="out" /></span><b className="grow">Sign out</b>
         </button>
