@@ -1,0 +1,8 @@
+node_modules
+dist
+backups
+exports
+.env.local
+.env.*.local
+.vercel
+.DS_Store
