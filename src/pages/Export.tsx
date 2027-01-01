@@ -98,8 +98,8 @@ export function Export() {
         <button type="button" role="switch" aria-checked={transfers} aria-label="Include transfers" className="switch" onClick={() => setTransfers(!transfers)}><i /></button>
       </div>
       <div className="between format-row">
-        <h2>Format</h2>
-        <Segmented label="Export format" value={format} onChange={setFormat} options={[['xlsx', 'Excel'], ['pdf', 'PDF']]} />
+        <h2>File format</h2>
+        <Segmented label="File format" value={format} onChange={setFormat} options={[['xlsx', 'Excel'], ['pdf', 'PDF']]} />
       </div>
       <section className="card clip preview">
         <div className="between head"><h2>Preview</h2><span className="tagline"><HideButton plain /><span className="badge">.{format}</span></span></div>
@@ -108,14 +108,14 @@ export function Export() {
           : !report ? <Loading />
           : report.rows.length === 0 ? <Empty>No transactions for this choice.</Empty> : (
             <table className={tableClass('numbers six', 1e8, report.total.expense, report.total.income, report.total.grand)}>
-              <thead><tr><th>Wallet</th><th>Date</th><th>Expenses</th><th>Income</th><th title="Expenses + income">Total</th><th>Description</th></tr></thead>
+              <thead><tr><th>Wallet</th><th>Date</th><th>Expenses</th><th>Income</th><th>Description</th><th title="Expenses + income">Total</th></tr></thead>
               <tbody>
                 {report.rows.slice(0, PREVIEW).map((r, i) => (
-                  <tr key={i}><td>{r.wallet}</td><td>{r.date.slice(8)}/{r.date.slice(5, 7)}</td><td className="soft">{bare(r.expense)}</td><td className={cx(r.income ? 'strong' : 'soft')}>{bare(r.income)}</td><td /><td>{r.description}</td></tr>
+                  <tr key={i}><td>{r.wallet}</td><td>{r.date.slice(8)}/{r.date.slice(5, 7)}</td><td className="soft">{bare(r.expense)}</td><td className={cx(r.income ? 'strong' : 'soft')}>{bare(r.income)}</td><td>{r.description}</td><td /></tr>
                 ))}
                 {report.rows.length > PREVIEW && <tr><td colSpan={6} className="soft rest">and {report.rows.length - PREVIEW} more rows in the file</td></tr>}
               </tbody>
-              <tfoot><tr><td>Total</td><td /><td>{bare(report.total.expense)}</td><td>{bare(report.total.income)}</td><td>{bare(report.total.grand)}</td><td /></tr></tfoot>
+              <tfoot><tr><td>Total</td><td /><td>{bare(report.total.expense)}</td><td>{bare(report.total.income)}</td><td /><td>{bare(report.total.grand)}</td></tr></tfoot>
             </table>
           )}
       </section>

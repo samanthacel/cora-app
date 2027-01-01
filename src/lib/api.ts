@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { firstDay, lastDay } from './dates'
 import { supabase } from './supabase'
 import { toast } from './toast'
-import type { Balance, BudgetRow, Category, Entry, FlowRow, Group, Kind, Tx, Wallet } from './types'
+import type { Balance, BudgetRow, Category, Entry, FlowRow, Group, Kind, NetFlowRow, Tx, Wallet } from './types'
 
 interface DbError { message: string; code?: string }
 
@@ -62,7 +62,7 @@ export const useWallets = () =>
     queryKey: ['wallets'],
     queryFn: () =>
       ok<Wallet[]>(
-        supabase.from('wallets').select('id,group_id,name,icon,starting_balance,archived,sort_order').order('sort_order').order('created_at'),
+        supabase.from('wallets').select('id,group_id,name,icon,starting_balance,counted,archived,sort_order').order('sort_order').order('created_at'),
       ),
   })
 
@@ -139,6 +139,18 @@ export const useBalanceBefore = (month: number, wallet?: string) =>
   useQuery({
     queryKey: ['balance-before', month, wallet ?? 'all'],
     queryFn: () => ok<number>(supabase.rpc('balance_before', { p_day: firstDay(month), p_wallet: wallet ?? null })),
+  })
+
+export const useNetWorthBefore = (month: number) =>
+  useQuery({
+    queryKey: ['net-worth-before', month],
+    queryFn: () => ok<number>(supabase.rpc('net_worth_before', { p_day: firstDay(month) })),
+  })
+
+export const useNetWorthFlow = (from: number, to: number, bucket: 'day' | 'month') =>
+  useQuery({
+    queryKey: ['net-worth-flow', from, to, bucket],
+    queryFn: () => ok<NetFlowRow[]>(supabase.rpc('net_worth_flow', { p_from: firstDay(from), p_to: lastDay(to), p_bucket: bucket })),
   })
 
 export const useCategoryTotals = (from: number, to: number, kind: Kind) =>

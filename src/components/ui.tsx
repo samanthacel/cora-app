@@ -1,5 +1,6 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { pressKey, prettyExpr, hasOperator, type CalcKey } from '../lib/calc'
 import { MONTHS, monthLabel } from '../lib/dates'
 import { useMoney } from '../lib/money'
 import { Icon } from './Icon'
@@ -161,34 +162,76 @@ export function Confirm({ title, text, action, onConfirm, onClose, busy }: {
   )
 }
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'back']
-export const press = (amount: string, key: string) => {
-  const next = key === 'back' ? amount.slice(0, -1) : (amount + key).replace(/^0+/, '')
-  return next.length > 12 ? amount : next
-}
+const PAD: { key: CalcKey; text?: string; icon?: string; label: string; cls?: string }[] = [
+  { key: 'clear', icon: 'close', label: 'Clear', cls: 'clear' },
+  { key: '/', text: '÷', label: 'Divide', cls: 'op' },
+  { key: '*', text: '×', label: 'Multiply', cls: 'op' },
+  { key: 'back', icon: 'backspace', label: 'Delete', cls: 'back' },
+  { key: '7', text: '7', label: '7' },
+  { key: '8', text: '8', label: '8' },
+  { key: '9', text: '9', label: '9' },
+  { key: '-', text: '−', label: 'Minus', cls: 'op' },
+  { key: '4', text: '4', label: '4' },
+  { key: '5', text: '5', label: '5' },
+  { key: '6', text: '6', label: '6' },
+  { key: '+', text: '+', label: 'Plus', cls: 'op' },
+  { key: '1', text: '1', label: '1' },
+  { key: '2', text: '2', label: '2' },
+  { key: '3', text: '3', label: '3' },
+  { key: 'equals', icon: 'check', label: 'Calculate', cls: 'eq' },
+  { key: '000', text: '000', label: '000' },
+  { key: '0', text: '0', label: '0' },
+  { key: '.', text: ',', label: 'Decimal' },
+]
 
-export function Keypad({ onKey }: { onKey: (key: string) => void }) {
-  // On a computer, the number keys work too (unless you're typing in a field).
-  const latest = useRef(onKey)
-  latest.current = onKey
+export function Keypad({ expr, onExpr }: { expr: string; onExpr: (next: string) => void }) {
+  // On a computer, the number and operator keys work too (unless you're typing in a field).
+  const latest = useRef({ expr, onExpr })
+  latest.current = { expr, onExpr }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey) return
-      if (/^\d$/.test(e.key)) latest.current(e.key)
-      if (e.key === 'Backspace') latest.current('back')
+      const t = e.target as HTMLElement | null
+      const tag = t?.tagName
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      let k: CalcKey | null = null
+      if (/^\d$/.test(e.key)) k = e.key as CalcKey
+      else if (e.key === '+' || e.key === '-' || e.key === '*' || e.key === '/') k = e.key
+      else if (e.key === 'x' || e.key === 'X') k = '*'
+      else if (e.key === '.' || e.key === ',') k = '.'
+      else if (e.key === 'Enter' || e.key === '=') k = 'equals'
+      else if (e.key === 'Backspace') k = 'back'
+      else if (e.key === 'Delete' || e.key === 'c' || e.key === 'C') k = 'clear'
+      if (!k) return
+      e.preventDefault()
+      latest.current.onExpr(pressKey(latest.current.expr, k))
     }
     window.addEventListener('keydown', down)
     return () => window.removeEventListener('keydown', down)
   }, [])
+  const last = expr.at(-1)
   return (
     <div className="keypad">
-      {KEYS.map((k) => (
-        <button type="button" key={k} className={k === 'back' ? 'back' : undefined} aria-label={k === 'back' ? 'Delete' : k} onClick={() => onKey(k)}>
-          {k === 'back' ? <Icon name="backspace" size={22} /> : k}
+      {PAD.map((b) => (
+        <button
+          type="button"
+          key={b.key}
+          className={b.cls}
+          aria-label={b.label}
+          aria-pressed={b.cls === 'op' ? last === b.key : undefined}
+          onClick={() => onExpr(pressKey(expr, b.key))}
+        >
+          {b.icon ? <Icon name={b.icon} size={b.key === 'equals' ? 24 : 22} weight={b.key === 'equals' ? 3 : 2.4} /> : b.text}
         </button>
       ))}
     </div>
   )
+}
+
+/** The small rose line above the big amount: the expression, or a hint instead. */
+export function AmountLine({ expr, hint }: { expr: string; hint?: string | null }) {
+  const text = expr && hint ? hint : hasOperator(expr) ? prettyExpr(expr) : ''
+  return <div className="amount-expr" dir="ltr">{text}</div>
 }
 
 export function MonthGrid({ year, isOn, isMid, onPick, range }: {

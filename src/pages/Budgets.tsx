@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Icon } from '../components/Icon'
 import { Tile } from '../components/TxSheet'
-import { cx, Empty, Keypad, Loading, press, Sheet } from '../components/ui'
+import { AmountLine, cx, Empty, Keypad, Loading, Sheet } from '../components/ui'
 import { useBudgets, useCategories, useSaveBudget } from '../lib/api'
+import { calcError, evaluate } from '../lib/calc'
 import { daysIn, monthLabel, thisMonth, today } from '../lib/dates'
 import { dots, useMoney } from '../lib/money'
 import type { BudgetRow } from '../lib/types'
@@ -79,12 +80,19 @@ function BudgetSheet({ month, existing, start, close }: {
   }
   const store = (value: number) => save.mutate({ category_id: category, month, amount: value, repeats: value === 0 ? true : repeats }, { onSuccess: close })
   const name = category === null ? 'Overall budget' : categories.find((c) => c.id === category)?.name
+  const value = evaluate(amount)
+  const issue = calcError(amount) ?? (value !== null && value <= 0 ? 'Result must be above 0' : null)
+  const submit = () => {
+    const v = evaluate(amount)
+    if (v !== null && v > 0) store(v)
+  }
 
   return (
     <Sheet title={current ? 'Edit budget' : 'New budget'} onClose={close} className="tx-sheet">
       <div className="amount-card">
         <div className="top"><span>{name} · monthly limit</span></div>
-        <output>Rp {dots(Number(amount || 0))}</output>
+        <AmountLine expr={amount} hint={issue} />
+        <output aria-live="polite">{value === null ? 'Rp —' : `Rp ${dots(value)}`}</output>
       </div>
       <div className="section-head"><h3>Category</h3></div>
       <div className="tiles short">
@@ -96,10 +104,10 @@ function BudgetSheet({ month, existing, start, close }: {
         <button type="button" role="switch" aria-checked={repeats} aria-label="Repeat every month" className="switch" onClick={() => setRepeats(!repeats)}><i /></button>
       </div>
       <div className="sheet-foot">
-        <Keypad onKey={(k) => setAmount(press(amount, k))} />
+        <Keypad expr={amount} onExpr={setAmount} />
         <div className="actions">
           {current && <button type="button" className="delete" aria-label={`Remove this budget from ${monthLabel(month)} on`} disabled={save.isPending} onClick={() => store(0)}><Icon name="trash" size={22} /></button>}
-          <button type="button" className="primary" disabled={!Number(amount) || save.isPending} onClick={() => store(Number(amount))}><Icon name="check" weight={3} />Save budget</button>
+          <button type="button" className="primary" disabled={value === null || value <= 0 || save.isPending} onClick={submit}><Icon name="check" weight={3} />Save budget</button>
         </div>
       </div>
     </Sheet>

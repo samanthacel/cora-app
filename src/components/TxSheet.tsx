@@ -1,11 +1,12 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useCategories, useOrderedWallets, useRemove, useSave } from '../lib/api'
+import { calcError, evaluate } from '../lib/calc'
 import { shortDay, today } from '../lib/dates'
 import { dots } from '../lib/money'
 import type { Tx, TxType, Wallet } from '../lib/types'
 import { Icon } from './Icon'
-import { Confirm, cx, Keypad, press, Segmented, Sheet } from './ui'
+import { AmountLine, Confirm, cx, Keypad, Segmented, Sheet } from './ui'
 
 interface Draft {
   id?: string
@@ -70,12 +71,14 @@ function TxSheet({ draft: d, setDraft, close, park }: { draft: Draft; setDraft: 
   const cats = (categories.data ?? []).filter((c) => c.kind === d.type && (!c.archived || c.id === d.category))
   const category = cats.find((c) => c.id === d.category) ?? cats[0]
 
-  const amount = Number(d.amount || 0)
-  const ready = amount > 0 && wallet && d.date && (d.type === 'transfer' ? to : category)
+  const value = evaluate(d.amount)
+  const issue = calcError(d.amount) ?? (value !== null && value <= 0 ? 'Result must be above 0' : null)
+  const ready = value !== null && value > 0 && wallet && d.date && (d.type === 'transfer' ? to : category)
   const busy = save.isPending || remove.isPending
 
   const submit = () => {
-    if (!ready || busy) return
+    const amount = evaluate(d.amount)
+    if (amount === null || amount <= 0 || !ready || busy) return
     save.mutate(
       {
         id: d.id,
@@ -125,7 +128,8 @@ function TxSheet({ draft: d, setDraft, close, park }: { draft: Draft; setDraft: 
               <input type="date" aria-label="Date" value={d.date} onChange={(e) => e.target.value && set({ date: e.target.value })} />
             </label>
           </div>
-          <output>{SIGN[d.type]}Rp {dots(amount)}</output>
+          <AmountLine expr={d.amount} hint={issue} />
+          <output aria-live="polite">{value === null ? 'Rp —' : `${SIGN[d.type]}Rp ${dots(value)}`}</output>
           <input type="text" aria-label="Description" placeholder="Add a description" maxLength={200} value={d.description}
             onChange={(e) => set({ description: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} enterKeyHint="done" />
         </div>
@@ -144,7 +148,7 @@ function TxSheet({ draft: d, setDraft, close, park }: { draft: Draft; setDraft: 
         </div>
 
         <div className="sheet-foot">
-          <Keypad onKey={(k) => set({ amount: press(d.amount, k) })} />
+          <Keypad expr={d.amount} onExpr={(x) => set({ amount: x })} />
           <div className="actions">
             {d.id && <button type="button" className="delete" aria-label="Delete transaction" onClick={() => setConfirming(true)}><Icon name="trash" size={22} /></button>}
             <button type="button" className="primary" disabled={!ready || busy} onClick={submit}>

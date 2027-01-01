@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { Navigate, NavLink, useParams } from 'react-router'
+import { Link, Navigate, NavLink, useParams } from 'react-router'
 import { BarChart, dayLabels, Donut, LineChart, PALETTE } from '../components/charts'
 import { Icon } from '../components/Icon'
 import { PeriodSheet } from '../components/PeriodSheet'
 import { Empty, HideButton, Loading, MonthStepper, Segmented, Stepper } from '../components/ui'
-import { useBalanceBefore, useCashFlow, useCategoryTotals } from '../lib/api'
+import { useCashFlow, useCategoryTotals, useNetWorthBefore, useNetWorthFlow, useWallets } from '../lib/api'
 import { axisDay, daysIn, defaultPeriod, monthLabel, MONTHS, monthOf, periodLabel, periodMonths, shortDay, thisMonth, today, yearOf, type Period } from '../lib/dates'
 import { tableClass, useMoney } from '../lib/money'
-import type { FlowRow, Kind } from '../lib/types'
+import type { FlowRow, Kind, NetFlowRow } from '../lib/types'
+import { notCounted } from '../lib/wallets'
 import { useLookup } from '../lib/useLookup'
 import { Budgets } from './Budgets'
 
@@ -127,18 +128,36 @@ function Trend({ period }: { period: Period }) {
   )
 }
 
+/** Same windows and labels as useSeries, but from net_worth_flow so uncounted wallets stay out. */
+function useNetSeries(period: Period) {
+  const [from, to] = periodMonths(period)
+  const daily = period.mode === 'month'
+  const flow = useNetWorthFlow(from, to, daily ? 'day' : 'month')
+  const now = thisMonth()
+  const all = flow.data ?? []
+  const limit = daily ? (from === now ? today() : from > now ? '' : '9999') : today()
+  const lastUsed = all.findLastIndex((r) => r.entries > 0)
+  const shown = all.filter((r, i) => r.bucket <= limit || i <= lastUsed)
+  const crossYear = yearOf(from) !== yearOf(to)
+  const label = (r: NetFlowRow) => (daily ? axisDay(r.bucket) : `${MONTHS[monthOf(r.bucket) % 12]}${crossYear ? ` ${r.bucket.slice(2, 4)}` : ''}`)
+  const long = (r: NetFlowRow) => (daily ? shortDay(r.bucket) : monthLabel(monthOf(r.bucket)))
+  return { flow, all, shown, daily, from, label, long, slots: daily ? daysIn(from) : all.length }
+}
+
 function Assets({ period }: { period: Period }) {
   const { rp, signed, bare } = useMoney()
-  const { flow, shown, daily, from, label, long, slots } = useSeries(period)
-  const opening = useBalanceBefore(from)
+  const { flow, shown, daily, from, label, long, slots } = useNetSeries(period)
+  const opening = useNetWorthBefore(from)
+  const wallets = useWallets()
   if (flow.isPending || opening.isPending) return <Loading />
   if (flow.isError || opening.isError) return <Empty>Couldn’t load this chart.</Empty>
   let running = opening.data
-  const points = shown.map((r) => ({ ...r, change: r.income - r.expense, balance: (running += r.income - r.expense) }))
+  const points = shown.map((r) => ({ ...r, change: r.delta, balance: (running += r.delta) }))
   const end = points.at(-1)?.balance ?? opening.data
   const change = end - opening.data
   const rows = (daily ? points.filter((r) => r.entries > 0) : points).toReversed()
   const every = Math.ceil(slots / 6)
+  const leftOut = notCounted(wallets.data ?? [], new Map<string, number>())
   return (
     <>
       <section className="card pad chart-card">
@@ -150,6 +169,12 @@ function Assets({ period }: { period: Period }) {
             lines={[{ values: points.map((p) => p.balance), color: '#522C5D', fill: true }]} describe={(i) => `${long(points[i])} · ${rp(points[i].balance)}`} />
         )}
       </section>
+      {leftOut.count > 0 && (
+        <p className="left-out-note">
+          {leftOut.count} {leftOut.count === 1 ? 'wallet' : 'wallets'} left out: {leftOut.names.slice(0, 2).join(', ')}
+          {leftOut.count > 2 ? ` +${leftOut.count - 2} more` : ''} · <Link to="/wallets">Manage</Link>
+        </p>
+      )}
       <div className="card top-gap clip">
         <table className={tableClass('numbers', 1e12, end, change)}>
           <thead><tr><th>Period</th><th>Change</th><th>Balance</th></tr></thead>

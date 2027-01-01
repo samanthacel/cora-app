@@ -14,6 +14,7 @@ export interface Wallet {
   name: string
   icon: string
   starting_balance: number
+  counted: boolean
   archived: boolean
   sort_order: number
 }
@@ -62,6 +63,12 @@ export interface FlowRow {
   bucket: string
   income: number
   expense: number
+  entries: number
+}
+
+export interface NetFlowRow {
+  bucket: string
+  delta: number
   entries: number
 }
 

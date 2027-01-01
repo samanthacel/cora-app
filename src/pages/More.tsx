@@ -18,7 +18,7 @@ export function More() {
       </section>
       <div className="card top-gap">
         <Item to="/categories" icon="tag" title="Categories" sub="Expense and income categories" />
-        <Item to="/export" icon="sheet" tone="dark" title="Export Report" sub="Into· .xlsx or .pdf" />
+        <Item to="/export" icon="sheet" tone="dark" title="Export" sub="By month or wallet · Excel or PDF" />
         <Item to="/charts/budget" icon="target" title="Budgets" sub="Monthly limits per category" />
         <Item to="/groups" icon="wallet" tone="rose" title="Wallet groups" sub={groups.data?.map((g) => g.name).join(', ') || 'Organise your wallets'} />
         <Item to="/security" icon="shield" tone="dark" title="Login & security" sub="Two-step login, password" />

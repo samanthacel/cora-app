@@ -45,6 +45,9 @@ export function WalletDetail() {
         <i className="blob" />
         <div className="between"><p className="label">Balance</p><RoundButton icon="pencil" label="Edit wallet" plain onClick={() => navigate(`/wallets/${id}/edit`)} /></div>
         <p className="big">{rp(balances.data?.find((b) => b.wallet_id === id)?.balance)}</p>
+        {wallet && !wallet.counted && (
+          <button type="button" className="uncounted-strip" onClick={() => navigate(`/wallets/${id}/edit`)}>Not counted in Total assets · Change</button>
+        )}
         <MonthStepper month={month} onChange={setMonth} className="on-dark filled" />
         <Meter label="Money in" value={signed(inTotal)} pct={((inTotal ?? 0) / most) * 100} color="#FFE3DB" />
         <Meter label="Money out" value={signed(outTotal === undefined ? undefined : -outTotal)} pct={((outTotal ?? 0) / most) * 100} color="#E3B8B1" />

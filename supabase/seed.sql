@@ -7,8 +7,8 @@
 do $$
 declare
   uid uuid := '00000000-0000-4000-8000-0000000000c0';
-  g_acc uuid; g_rec uuid; g_inv uuid;
-  bca uuid; sea uuid; super uuid; mami uuid; koko uuid; kantor uuid; ajaib uuid; krom uuid;
+  g_acc uuid; g_rec uuid; g_inv uuid; g_credit uuid;
+  bca uuid; sea uuid; super uuid; mami uuid; koko uuid; kantor uuid; ajaib uuid; krom uuid; cc uuid; paylater uuid;
   this_month date := date_trunc('month', current_date)::date;
   m date; i int;
 begin
@@ -39,6 +39,9 @@ begin
   insert into public.wallets (group_id, name, icon, starting_balance, sort_order) values (g_rec, 'Kantor', 'case', 750000, 3) returning id into kantor;
   insert into public.wallets (group_id, name, icon, starting_balance, sort_order) values (g_inv, 'Ajaib', 'up', 1000000, 1) returning id into ajaib;
   insert into public.wallets (group_id, name, icon, starting_balance, sort_order) values (g_inv, 'Krom', 'coin', 500000, 2) returning id into krom;
+  insert into public.wallet_groups (name, icon) values ('Credit', 'card') returning id into g_credit;
+  insert into public.wallets (group_id, name, icon, starting_balance, sort_order, counted) values (g_credit, 'Credit card', 'card', -1850000, 1, false) returning id into cc;
+  insert into public.wallets (group_id, name, icon, starting_balance, sort_order, counted) values (g_credit, 'Pay later', 'card', -420000, 2, false) returning id into paylater;
 
   for i in 0..11 loop
     m := (this_month - make_interval(months => i))::date;
